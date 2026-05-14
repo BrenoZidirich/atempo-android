@@ -186,7 +186,15 @@ fun HomeScreen(
         Spacer(Modifier.height(56.dp))
 
         // Brand mark — minúsculo, em cima
-        Text("ATEMPO", style = Type.Label, color = Palette.TextMed)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("ATEMPO", style = Type.Label, color = Palette.TextMed)
+            Spacer(Modifier.weight(1f))
+            Text(
+                "v${com.atempo.assistant.BuildConfig.VERSION_NAME}",
+                style = Type.Caption,
+                color = Palette.TextLow,
+            )
+        }
 
         Spacer(Modifier.height(48.dp))
 
