@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- Cache interno onde guardamos o APK descarregado antes de instalar -->
+    <cache-path name="apk_cache" path="apk/" />
+    <files-path name="apk_files" path="apk/" />
+</paths>

@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">ATEMPO</string>
+    <string name="accessibility_description">O ATEMPO assiste a responder ao WhatsApp do salão. Apenas observa e escreve na app WhatsApp. Não recolhe nada de outras apps.</string>
+    <string name="accessibility_summary">Assistente de atendimento ao cliente para salões</string>
+</resources>
