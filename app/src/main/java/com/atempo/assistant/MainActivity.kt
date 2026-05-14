@@ -22,6 +22,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.atempo.assistant.core.BotState
 import com.atempo.assistant.ota.UpdateManager
 import com.atempo.assistant.screens.*
 import com.atempo.assistant.services.WhatsAppAccessibilityService
@@ -135,6 +136,7 @@ fun HomeScreen(
     val ctx = LocalContext.current
     var accessibilityOn by remember { mutableStateOf(WhatsAppAccessibilityService.instance != null) }
     var notificationsOn by remember { mutableStateOf(isNotificationListenerEnabled(ctx)) }
+    var botEnabled by remember { mutableStateOf(BotState.isEnabled(ctx)) }
     var msgsToday by remember { mutableStateOf(0) }
     var activeConvos by remember { mutableStateOf(0) }
     var pendingCount by remember { mutableStateOf(0) }
@@ -201,6 +203,16 @@ fun HomeScreen(
         Text(today_pt(), style = Type.Body, color = Palette.TextMed)
         Spacer(Modifier.height(8.dp))
         Text("Bom dia.", style = Type.Display, color = Palette.TextHi)
+
+        Spacer(Modifier.height(32.dp))
+        BotToggle(
+            enabled = botEnabled,
+            onToggle = {
+                val next = !botEnabled
+                botEnabled = next
+                BotState.setEnabled(ctx, next)
+            },
+        )
 
         // Banner de update — discreto mas visível
         availableUpdate?.let { update ->
@@ -272,6 +284,47 @@ fun HomeScreen(
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(48.dp))
+    }
+}
+
+@Composable
+fun BotToggle(enabled: Boolean, onToggle: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .background(if (enabled) Palette.Surface else Palette.SurfaceHi)
+            .clickable(onClick = onToggle)
+            .padding(horizontal = 20.dp, vertical = 18.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier
+                .size(8.dp)
+                .background(
+                    if (enabled) Palette.Live else Palette.TextLow,
+                    shape = CircleShape,
+                )
+        )
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                if (enabled) "ATIVO" else "PAUSADO",
+                style = Type.Label.copy(letterSpacing = 2.sp),
+                color = if (enabled) Palette.TextHi else Palette.TextMed,
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                if (enabled) "A responder no WhatsApp Business"
+                else "Toque para reativar",
+                style = Type.Caption,
+                color = Palette.TextMed,
+            )
+        }
+        Text(
+            if (enabled) "PAUSAR" else "LIGAR",
+            style = Type.Label.copy(letterSpacing = 1.6.sp),
+            color = if (enabled) Palette.Alert else Palette.Accent,
+        )
     }
 }
 

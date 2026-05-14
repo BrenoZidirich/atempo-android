@@ -7,6 +7,7 @@ import android.os.Bundle
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.util.Log
+import com.atempo.assistant.core.BotState
 import com.atempo.assistant.net.AtempoClient
 
 /**
@@ -22,7 +23,7 @@ class WhatsAppNotificationListener : NotificationListenerService() {
 
     companion object {
         private const val TAG = "ATEMPO/Notif"
-        private const val WHATSAPP_PKG = "com.whatsapp"
+        // ⚠️ APENAS WhatsApp Business — nunca tocar no WhatsApp pessoal
         private const val WHATSAPP_BUSINESS_PKG = "com.whatsapp.w4b"
     }
 
@@ -38,7 +39,14 @@ class WhatsAppNotificationListener : NotificationListenerService() {
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         sbn ?: return
         val pkg = sbn.packageName
-        if (pkg != WHATSAPP_PKG && pkg != WHATSAPP_BUSINESS_PKG) return
+        // Só WhatsApp Business — pessoal nunca é tocado
+        if (pkg != WHATSAPP_BUSINESS_PKG) return
+
+        // Bot pausado pela dona? Ignora.
+        if (!BotState.isEnabled(applicationContext)) {
+            Log.d(TAG, "bot paused — ignoring notification")
+            return
+        }
 
         val n = sbn.notification
         val extras = n.extras

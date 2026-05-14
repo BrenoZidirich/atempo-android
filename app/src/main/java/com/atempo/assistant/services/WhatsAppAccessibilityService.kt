@@ -6,6 +6,7 @@ import android.os.Bundle
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import com.atempo.assistant.core.BotState
 import com.atempo.assistant.core.ConversationBuffer
 import com.atempo.assistant.core.MessageDirection
 import com.atempo.assistant.net.AtempoClient
@@ -27,14 +28,23 @@ class WhatsAppAccessibilityService : AccessibilityService() {
 
     companion object {
         private const val TAG = "ATEMPO/Accessibility"
-        private const val WHATSAPP_PKG = "com.whatsapp"
+        // ⚠️ APENAS WhatsApp Business — nunca tocar no WhatsApp pessoal
         private const val WHATSAPP_BUSINESS_PKG = "com.whatsapp.w4b"
 
-        // ids comuns do WA (mudam entre versões — caímos de volta no texto)
-        private const val ID_CONVERSATION_TITLE = "com.whatsapp:id/conversation_contact_name"
-        private const val ID_MESSAGE_TEXT = "com.whatsapp:id/message_text"
-        private const val ID_INPUT_FIELD = "com.whatsapp:id/entry"
-        private const val ID_SEND_BUTTON = "com.whatsapp:id/send"
+        // ids do WA Business (prefixo .w4b). Para resiliência face a versões
+        // antigas que ainda usam o namespace "com.whatsapp", procuramos os dois.
+        private val ID_CONVERSATION_TITLE = listOf(
+            "com.whatsapp.w4b:id/conversation_contact_name",
+            "com.whatsapp:id/conversation_contact_name",
+        )
+        private val ID_INPUT_FIELD = listOf(
+            "com.whatsapp.w4b:id/entry",
+            "com.whatsapp:id/entry",
+        )
+        private val ID_SEND_BUTTON = listOf(
+            "com.whatsapp.w4b:id/send",
+            "com.whatsapp:id/send",
+        )
 
         @Volatile var instance: WhatsAppAccessibilityService? = null
     }
@@ -54,7 +64,7 @@ class WhatsAppAccessibilityService : AccessibilityService() {
                     AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED or
                     AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED
             feedbackType = AccessibilityServiceInfo.FEEDBACK_GENERIC
-            packageNames = arrayOf(WHATSAPP_PKG, WHATSAPP_BUSINESS_PKG)
+            packageNames = arrayOf(WHATSAPP_BUSINESS_PKG)
             notificationTimeout = 100
             flags = AccessibilityServiceInfo.FLAG_INCLUDE_NOT_IMPORTANT_VIEWS or
                     AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS or
@@ -66,7 +76,11 @@ class WhatsAppAccessibilityService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         event ?: return
         val pkg = event.packageName?.toString() ?: return
-        if (pkg != WHATSAPP_PKG && pkg != WHATSAPP_BUSINESS_PKG) return
+        // Defesa em profundidade — só Business
+        if (pkg != WHATSAPP_BUSINESS_PKG) return
+
+        // Bot pausado pela dona? Não faz nada.
+        if (!BotState.isEnabled(applicationContext)) return
 
         val root = rootInActiveWindow ?: return
 
@@ -83,7 +97,7 @@ class WhatsAppAccessibilityService : AccessibilityService() {
      *   - mensagens (esquerda = cliente, direita = nós)
      */
     private fun scanConversation(root: AccessibilityNodeInfo) {
-        val contactName = findFirstByViewId(root, ID_CONVERSATION_TITLE)
+        val contactName = findFirstByAnyId(root, ID_CONVERSATION_TITLE)
             ?.text?.toString()
             ?: return  // não estamos numa conversa
 
@@ -136,13 +150,28 @@ class WhatsAppAccessibilityService : AccessibilityService() {
         return root.findAccessibilityNodeInfosByViewId(id).firstOrNull()
     }
 
+    /** Tenta vários IDs (Business primeiro, fallback antigo). */
+    private fun findFirstByAnyId(
+        root: AccessibilityNodeInfo,
+        ids: List<String>
+    ): AccessibilityNodeInfo? {
+        for (id in ids) {
+            findFirstByViewId(root, id)?.let { return it }
+        }
+        return null
+    }
+
     /**
      * Escreve no campo de input do WA e toca em "Enviar".
      * Adiciona delay aleatório para parecer humano.
      */
     fun replyInCurrentConversation(text: String) {
+        // Última linha de defesa — se a dona desligou o bot enquanto havia
+        // resposta a caminho, não envia.
+        if (!BotState.isEnabled(applicationContext)) return
+
         val root = rootInActiveWindow ?: return
-        val input = findFirstByViewId(root, ID_INPUT_FIELD) ?: return
+        val input = findFirstByAnyId(root, ID_INPUT_FIELD) ?: return
 
         // delay humano: 0.8–2.5s antes de começar a escrever
         val typingDelay = (800..2500).random().toLong()
@@ -157,8 +186,8 @@ class WhatsAppAccessibilityService : AccessibilityService() {
 
             // delay de "leitura final" antes de tocar Enviar (300–900ms)
             android.os.Handler(mainLooper).postDelayed({
-                val send = findFirstByViewId(rootInActiveWindow ?: return@postDelayed,
-                                              ID_SEND_BUTTON)
+                val send = findFirstByAnyId(rootInActiveWindow ?: return@postDelayed,
+                                             ID_SEND_BUTTON)
                 send?.performAction(AccessibilityNodeInfo.ACTION_CLICK)
                 Log.i(TAG, "✉️ replied: $text")
             }, (300..900).random().toLong())
